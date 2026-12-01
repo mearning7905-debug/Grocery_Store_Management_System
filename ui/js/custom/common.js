@@ -1,63 +1,73 @@
 // Define your api here
-var productListApiUrl = 'http://127.0.0.1:5000/getProducts';
-var uomListApiUrl = 'http://127.0.0.1:5000/getUOM';
-var productSaveApiUrl = 'http://127.0.0.1:5000/insertProduct';
-var productDeleteApiUrl = 'http://127.0.0.1:5000/deleteProduct';
-var orderListApiUrl = 'http://127.0.0.1:5000/getAllOrders';
-var orderSaveApiUrl = 'http://127.0.0.1:5000/insertOrder';
+var apiBaseUrl = (window.location.protocol === 'file:') ? 'http://127.0.0.1:5000' : '';
 
-// For product drop in order
-var productsApiUrl = 'https://fakestoreapi.com/products';
+var productListApiUrl = apiBaseUrl + '/getProducts';
+var uomListApiUrl = apiBaseUrl + '/getUOM';
+var uomSaveApiUrl = apiBaseUrl + '/insertUOM';
+var productSaveApiUrl = apiBaseUrl + '/insertProduct';
+var productUpdateApiUrl = apiBaseUrl + '/updateProduct';
+var productDeleteApiUrl = apiBaseUrl + '/deleteProduct';
+var orderListApiUrl = apiBaseUrl + '/getAllOrders';
+var orderDetailApiUrl = apiBaseUrl + '/getOrder';
+var orderSaveApiUrl = apiBaseUrl + '/insertOrder';
 
-function callApi(method, url, data) {
+function escapeHtml(text) {
+    if (text === null || text === undefined) {
+        return '';
+    }
+    return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function callApi(method, url, data, onSuccess) {
     $.ajax({
         method: method,
         url: url,
         data: data
-    }).done(function( msg ) {
-        window.location.reload();
+    }).done(function(msg) {
+        if (typeof onSuccess === 'function') {
+            onSuccess(msg);
+        } else {
+            window.location.reload();
+        }
+    }).fail(function(xhr) {
+        var errorMsg = 'Request failed. Please check your input and try again.';
+        if (xhr.responseJSON && xhr.responseJSON.error) {
+            errorMsg = xhr.responseJSON.error;
+        }
+        alert(errorMsg);
     });
 }
 
 function calculateValue() {
     var total = 0;
-    $(".product-item").each(function( index ) {
+    $("#itemsInOrder .product-item").each(function() {
         var qty = parseFloat($(this).find('.product-qty').val());
-        var price = parseFloat($(this).find('#product_price').val());
-        price = price*qty;
-        $(this).find('#item_total').val(price.toFixed(2));
-        total += price;
+        var price = parseFloat($(this).find('.product-price').val());
+        if (isNaN(qty) || qty < 0) {
+            qty = 0;
+        }
+        if (isNaN(price) || price < 0) {
+            price = 0;
+        }
+        var itemTotal = price * qty;
+        $(this).find('.product-total').val(itemTotal.toFixed(2));
+        total += itemTotal;
     });
     $("#product_grand_total").val(total.toFixed(2));
 }
 
-function orderParser(order) {
-    return {
-        id : order.id,
-        date : order.employee_name,
-        orderNo : order.employee_name,
-        customerName : order.employee_name,
-        cost : parseInt(order.employee_salary)
-    }
+function recalculateGrandTotal() {
+    var total = 0;
+    $("#itemsInOrder .product-item").each(function() {
+        var itemTotal = parseFloat($(this).find('.product-total').val());
+        if (!isNaN(itemTotal) && itemTotal >= 0) {
+            total += itemTotal;
+        }
+    });
+    $("#product_grand_total").val(total.toFixed(2));
 }
-
-function productParser(product) {
-    return {
-        id : product.id,
-        name : product.employee_name,
-        unit : product.employee_name,
-        price : product.employee_name
-    }
-}
-
-function productDropParser(product) {
-    return {
-        id : product.id,
-        name : product.title
-    }
-}
-
-//To enable bootstrap tooltip globally
-// $(function () {
-//     $('[data-toggle="tooltip"]').tooltip()
-// });

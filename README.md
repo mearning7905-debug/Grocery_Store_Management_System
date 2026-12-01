@@ -1,23 +1,37 @@
 # python_projects_grocery_webapp
-In this python project, we will build a grocery store management application. It will be 3 tier application,
-1. Front end: UI is written in HTML/CSS/Javascript/Bootstrap
-2. Backend: Python and Flask
-3. Database: mysql
+In this python project, we will build a grocery store management application. It is a 3-tier application:
+1. Front end: UI written in HTML/CSS/Javascript/Bootstrap (`ui/`)
+2. Backend: Python and Flask (`backend/`)
+3. Database: SQLite by default (zero-config, auto-initialized at `backend/grocery_store.db`) or MySQL (`database/schema_mysql.sql`)
 
 ![](homepage.JPG)
 
-### Installation Instructions
+### Installation & Running
 
-Download mysql for windows: https://dev.mysql.com/downloads/installer/
+1. Install Python dependencies:
+```bash
+pip install -r requirements.txt
+```
 
-`pip install mysql-connector-python`
+2. Run the application:
+```bash
+python backend/server.py
+```
 
-### Exercise 
+3. Open your browser at [http://127.0.0.1:5000](http://127.0.0.1:5000).
 
-The grocery management system that we built is functional but after we give it to users for use, we got following feedback. The exercise for you to address this feedback and implement these features in the application,
-1. **Products Module**: In products page that lists current products, add an edit button next to delete button that allows to edit current product
-2. **Products Module**: Implement a new form that allows you to add new UOM in the application. For example you want to add **Cubic Meter** as a new UOM as the grocery store decided to start selling **wood** as well. This requies changing backend (python server) and front end (UI) both.
-3. **Orders Module**: When you place an order it doesn't have any validation. For example one can enter an order with empty customer name. You need to add validation for customer name and invalid item name or not specifying a quantity etc. This is only front end UI work.
-4. **Orders Module**: In new order page there is a bug. When you manually change total price of an item it doesn't change the grand total. You need to fix this issue.
-5. **Orders Module**: In the grid where orders are listed, add a view button in the last column. On clicking this button it should show you order details where individual items in that order are listed along with their price/quantity etc.
+*(Optional) To use MySQL instead of SQLite, copy `.env.example` to `.env`, set `DB_ENGINE=mysql` with your MySQL credentials, and load `database/schema_mysql.sql`.*
 
+### Features Implemented
+
+1. **Products Module — Edit Product**: Edit button next to Delete lets you update existing product name, unit, and price.
+2. **Products Module — Add New UOM**: "Add New UOM" modal and `/insertUOM` endpoint allow creating new units of measurement (e.g., `Cubic Meter`).
+3. **Orders Module — Validation**: Validates customer name, item selection, positive quantity, and non-negative pricing on both client and server.
+4. **Orders Module — Manual Total Recalculation**: Manually updating an item's total price recalculates the order grand total automatically.
+5. **Orders Module — View Order Details**: "View" button on each order row opens a modal displaying the itemized breakdown of products, unit prices, quantities, and totals.
+
+### Running Tests
+
+```bash
+pytest -v
+```

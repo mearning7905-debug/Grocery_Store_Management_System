@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: grocery-store-webapp
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn backend.server:app --bind 0.0.0.0:$PORT --workers 2 --threads 4
+    healthCheckPath: /health
+    envVars:
+      - key: DB_ENGINE
+        value: sqlite
+      - key: SQLITE_DB_PATH
+        value: backend/grocery_store.db
+

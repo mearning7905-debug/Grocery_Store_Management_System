@@ -1,16 +1,20 @@
 var productPrices = {};
 
 $(function () {
-    //Json data by api call for order table
+    // JSON data by API call for product dropdown
     $.get(productListApiUrl, function (response) {
-        productPrices = {}
-        if(response) {
+        productPrices = {};
+        if (response) {
             var options = '<option value="">--Select--</option>';
             $.each(response, function(index, product) {
-                options += '<option value="'+ product.product_id +'">'+ product.name +'</option>';
-                productPrices[product.product_id] = product.price_per_unit;
+                options += '<option value="' + product.product_id + '">' + escapeHtml(product.name) + '</option>';
+                productPrices[product.product_id] = parseFloat(product.price_per_unit) || 0;
             });
             $(".product-box").find("select").empty().html(options);
+            // Add one initial order row automatically when the page loads
+            if ($("#itemsInOrder .product-item").length === 0) {
+                $("#addMoreButton").trigger("click");
+            }
         }
     });
 });
@@ -19,66 +23,107 @@ $("#addMoreButton").click(function () {
     var row = $(".product-box").html();
     $(".product-box-extra").append(row);
     $(".product-box-extra .remove-row").last().removeClass('hideit');
-    $(".product-box-extra .product-price").last().text('0.0');
+    $(".product-box-extra .product-price").last().val('0.00');
     $(".product-box-extra .product-qty").last().val('1');
-    $(".product-box-extra .product-total").last().text('0.0');
+    $(".product-box-extra .product-total").last().val('0.00');
 });
 
-$(document).on("click", ".remove-row", function (){
+$(document).on("click", ".remove-row", function () {
     $(this).closest('.row').remove();
     calculateValue();
 });
 
-$(document).on("change", ".cart-product", function (){
-    var product_id = $(this).val();
-    var price = productPrices[product_id];
-
-    $(this).closest('.row').find('#product_price').val(price);
+$(document).on("change", ".cart-product", function () {
+    var productId = $(this).val();
+    var row = $(this).closest('.row');
+    if (!productId || productPrices[productId] === undefined) {
+        row.find('.product-price').val('0.00');
+    } else {
+        row.find('.product-price').val(productPrices[productId].toFixed(2));
+    }
     calculateValue();
 });
 
-$(document).on("change", ".product-qty", function (e){
+$(document).on("input change", ".product-qty, .product-price", function () {
     calculateValue();
 });
 
-$("#saveOrder").on("click", function(){
-    var formData = $("form").serializeArray();
-    var requestPayload = {
-        customer_name: null,
-        total: null,
-        order_details: []
-    };
+$(document).on("input change", ".product-total", function () {
+    recalculateGrandTotal();
+});
+
+$("#saveOrder").on("click", function () {
+    var customerName = ($("#customerName").val() || "").trim();
+    if (!customerName) {
+        alert("Please enter the customer name.");
+        $("#customerName").focus();
+        return;
+    }
+
+    var rows = $("#itemsInOrder .product-item");
+    if (rows.length === 0) {
+        alert("Please add at least one product to the order.");
+        return;
+    }
+
     var orderDetails = [];
-    for(var i=0;i<formData.length;++i) {
-        var element = formData[i];
-        var lastElement = null;
+    var validationError = null;
 
-        switch(element.name) {
-            case 'customerName':
-                requestPayload.customer_name = element.value;
-                break;
-            case 'product_grand_total':
-                requestPayload.grand_total = element.value;
-                break;
-            case 'product':
-                requestPayload.order_details.push({
-                    product_id: element.value,
-                    quantity: null,
-                    total_price: null
-                });                
-                break;
-            case 'qty':
-                lastElement = requestPayload.order_details[requestPayload.order_details.length-1];
-                lastElement.quantity = element.value
-                break;
-            case 'item_total':
-                lastElement = requestPayload.order_details[requestPayload.order_details.length-1];
-                lastElement.total_price = element.value
-                break;
+    rows.each(function(index) {
+        var row = $(this);
+        var productId = row.find('.cart-product').val();
+        var qty = parseFloat(row.find('.product-qty').val());
+        var price = parseFloat(row.find('.product-price').val());
+        var itemTotal = parseFloat(row.find('.product-total').val());
+
+        if (!productId || productPrices[productId] === undefined) {
+            validationError = "Row " + (index + 1) + ": Please select a valid product.";
+            row.find('.cart-product').focus();
+            return false;
+        }
+        if (isNaN(qty) || qty <= 0) {
+            validationError = "Row " + (index + 1) + ": Quantity must be greater than 0.";
+            row.find('.product-qty').focus();
+            return false;
+        }
+        if (isNaN(price) || price < 0) {
+            validationError = "Row " + (index + 1) + ": Price must be 0 or greater.";
+            row.find('.product-price').focus();
+            return false;
+        }
+        if (isNaN(itemTotal) || itemTotal < 0) {
+            validationError = "Row " + (index + 1) + ": Item total must be 0 or greater.";
+            row.find('.product-total').focus();
+            return false;
         }
 
+        orderDetails.push({
+            product_id: productId,
+            quantity: qty,
+            total_price: itemTotal
+        });
+    });
+
+    if (validationError) {
+        alert(validationError);
+        return;
     }
+
+    var grandTotal = parseFloat($("#product_grand_total").val());
+    if (isNaN(grandTotal) || grandTotal < 0) {
+        alert("Grand total is invalid.");
+        return;
+    }
+
+    var requestPayload = {
+        customer_name: customerName,
+        grand_total: grandTotal.toFixed(2),
+        order_details: orderDetails
+    };
+
     callApi("POST", orderSaveApiUrl, {
         'data': JSON.stringify(requestPayload)
+    }, function() {
+        window.location.href = 'index.html';
     });
 });
